@@ -68,10 +68,11 @@ int tsAlign(List<TsTok> toks, List<int> sc, int base, List<String> heard, bool f
     toks[sc[i]].heard = '';
   }
   var p = base;
-  final n = fin ? heard.length : heard.length - 1; // آخر كلمة في النتيجة المؤقتة قد تكون ناقصة
+  final n = heard.length; // آخر كلمة في النتيجة المؤقتة قد تكون ناقصة
   for (var k = 0; k < n && p < sc.length; k++) {
     final w = heard[k];
     bool mt(int o) => p + o < sc.length && tsMatch(w, toks[sc[p + o]].t, lenient);
+    if (!fin && k == n - 1 && !mt(0)) break;
     if (mt(0)) {
       toks[sc[p]].st = 1;
       p++;
@@ -120,7 +121,7 @@ class _TSP extends State<TasmeePage> {
   int pos = 0, baseIdx = 0;
   String transcript = '', msg = '';
   List<String> lastHeard = [];
-  String? locale;
+  String? locale = 'ar_SA';
 
   @override
   void initState() {
@@ -266,6 +267,7 @@ class _TSP extends State<TasmeePage> {
         msg = 'تعذّر التعرف على الكلام (${e.errorMsg}).';
       });
     } else if (active) {
+      setState(() => msg = 'لم ألتقط القراءة (${e.errorMsg}). قرّب الهاتف واقرأ بصوت واضح، وتأكد من الإنترنت.');
       restartSoon();
     }
   }

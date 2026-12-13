@@ -59,6 +59,11 @@ class Home extends StatelessWidget {
       ('بعد الصلاة', Icons.mosque_rounded, green, const Adhkar('أذكار بعد الصلاة')),
       ('أذكار النوم', Icons.bedtime_rounded, const Color(0xFF3F7BD6), const Adhkar('أذكار النوم')),
       ('كل الأذكار', Icons.list_alt_rounded, const Color(0xFF2E9E6B), const Cats()),
+      ('تعليم الصلاة', Icons.school_rounded, const Color(0xFF00796B), const LearnSalah()),
+      ('السيرة النبوية', Icons.history_edu_rounded, const Color(0xFFB8860B), const SeerahPage()),
+      ('قصص الصحابة', Icons.groups_rounded, const Color(0xFF8D6E63), const SahabaPage()),
+      ('أصوات التنبيهات', Icons.record_voice_over_rounded, const Color(0xFF455A64), const VoicePage()),
+      ('ذكّرني بالله', Icons.notifications_active_rounded, const Color(0xFF0097A7), const ZikrSettings()),
       ('قصص الأنبياء', Icons.auto_stories_rounded, const Color(0xFFEF6C00), const StoriesPage()),
       ('الأحاديث', Icons.format_quote_rounded, const Color(0xFF5C6BC0), const HadithPage()),
       ('تعليم الأطفال', Icons.child_care_rounded, const Color(0xFFFF7043), const KidsPage()),
@@ -162,66 +167,72 @@ class _AdhkarState extends State<Adhkar> {
 
   void save() => S.i.p.setString(key, '$today|${left.join(',')}');
 
+  final pc = PageController(viewportFraction: .9);
+  @override
+  void dispose() {
+    pc.dispose();
+    super.dispose();
+  }
+
+  void tap(int i) {
+    if (left[i] == 0) return;
+    if (S.i.b('vib', true)) HapticFeedback.lightImpact();
+    setState(() => left[i]--);
+    save();
+    if (left[i] == 0 && i < items.length - 1) pc.nextPage(duration: const Duration(milliseconds: 500), curve: Curves.easeInOutCubic);
+  }
+
   @override
   Widget build(BuildContext context) {
     final done = left.where((e) => e == 0).length;
-    final fs = S.i.f('fs', 22);
     return pg(
-      context,
-      widget.title,
-      Column(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(10),
-            child: TweenAnimationBuilder<double>(tween: Tween(end: done / items.length), duration: const Duration(milliseconds: 500), curve: Curves.easeOut, builder: (_, v, __) => LinearProgressIndicator(value: v, minHeight: 10, color: gold)),
-          ),
-        ),
-        if (done == items.length)
-          Fx(0, const Padding(padding: EdgeInsets.all(8), child: Text('تقبّل الله طاعتك 🤍', style: TextStyle(color: gold, fontSize: 20, fontWeight: FontWeight.bold)))),
-        Expanded(
-          child: ListView.builder(
-            padding: const EdgeInsets.all(12),
-            itemCount: items.length,
-            itemBuilder: (_, i) {
-              final fin = left[i] == 0;
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: G(
-                  color: fin ? green.withOpacity(.35) : null,
-                  onTap: fin
-                      ? null
-                      : () {
-                          if (S.i.b('vib', true)) HapticFeedback.lightImpact();
-                          setState(() => left[i]--);
-                          save();
-                        },
-                  child: Column(children: [
-                    Text(items[i].text, textAlign: TextAlign.center, style: TextStyle(fontSize: fs, height: 2)),
-                    const SizedBox(height: 10),
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 250),
-                      transitionBuilder: (w, a) => ScaleTransition(scale: a, child: w),
-                      child: fin
-                          ? const Icon(Icons.check_circle_rounded, key: ValueKey('d'), color: gold, size: 32)
-                          : CircleAvatar(key: ValueKey(left[i]), backgroundColor: gold, foregroundColor: Colors.black, child: Text('${left[i]}', style: const TextStyle(fontWeight: FontWeight.bold))),
-                    ),
-                  ]),
-                ),
-              );
-            },
-          ),
-        ),
-      ]),
-      a: [
-        IconButton(
-            icon: const Icon(Icons.refresh_rounded),
-            onPressed: () {
-              setState(() => left = items.map((e) => e.count).toList());
-              save();
-            }),
-      ],
-    );
+        context,
+        widget.title,
+        Column(children: [
+          Padding(padding: const EdgeInsets.all(16), child: LinearProgressIndicator(value: done / items.length, color: gold, minHeight: 8, borderRadius: BorderRadius.circular(8))),
+          Text(done == items.length ? 'تقبّل الله طاعتك 🤍' : '$done من ${items.length}', style: const TextStyle(color: gold, fontSize: 18)),
+          Expanded(
+              child: PageView.builder(
+                  controller: pc,
+                  itemCount: items.length,
+                  itemBuilder: (_, i) => AnimatedBuilder(
+                      animation: pc,
+                      builder: (_, child) {
+                        final d = pc.position.haveDimensions ? ((pc.page ?? 0) - i).abs().clamp(0.0, 1.0) : 0.0;
+                        return Transform.scale(scale: 1 - d * .1, child: Opacity(opacity: 1 - d * .5, child: child));
+                      },
+                      child: GestureDetector(
+                          onTap: () => tap(i),
+                          child: Container(
+                              margin: const EdgeInsets.fromLTRB(6, 12, 6, 24),
+                              padding: const EdgeInsets.all(20),
+                              decoration: BoxDecoration(borderRadius: BorderRadius.circular(32), gradient: const LinearGradient(begin: Alignment.topRight, end: Alignment.bottomLeft, colors: [Color(0xFF12695A), Color(0xFF082F36)]), border: Border.all(color: gold.withOpacity(.5))),
+                              child: Column(children: [
+                                Expanded(child: Center(child: SingleChildScrollView(child: Text(items[i].text, textAlign: TextAlign.center, style: TextStyle(color: Colors.white, fontSize: S.i.f('fs', 22), height: 2.1))))),
+                                const SizedBox(height: 14),
+                                TweenAnimationBuilder<double>(
+                                    tween: Tween(end: 1 - left[i] / items[i].count),
+                                    duration: const Duration(milliseconds: 350),
+                                    builder: (_, v, __) => SizedBox(
+                                        width: 110,
+                                        height: 110,
+                                        child: Stack(fit: StackFit.expand, children: [
+                                          CircularProgressIndicator(value: v, strokeWidth: 9, color: gold, backgroundColor: Colors.white12),
+                                          Center(child: left[i] == 0 ? const Icon(Icons.check_rounded, color: gold, size: 56) : Text('${left[i]}', style: const TextStyle(color: Colors.white, fontSize: 36))),
+                                        ]))),
+                                const SizedBox(height: 8),
+                                const Text('المس للتسبيح واسحب للتالي', style: TextStyle(color: Colors.white60, fontSize: 12)),
+                              ])))))),
+        ]),
+        a: [
+          IconButton(
+              icon: const Icon(Icons.refresh_rounded),
+              onPressed: () {
+                setState(() => left = items.map((e) => e.count).toList());
+                save();
+                pc.jumpToPage(0);
+              }),
+        ]);
   }
 }
 
