@@ -288,6 +288,16 @@ const reciters = <String, String>{
   'محمود خليل الحصري': 'Husary_128kbps',
   'محمد صديق المنشاوي': 'Minshawy_Murattal_128kbps',
   'ياسر الدوسري': 'Yasser_Ad-Dussary_128kbps',
+  'علي الحذيفي': 'Hudhaify_128kbps',
+  'محمد أيوب': 'Muhammad_Ayyoub_128kbps',
+  'أبو بكر الشاطري': 'Abu_Bakr_Ash-Shaatree_128kbps',
+  'هاني الرفاعي': 'Hani_Rifai_192kbps',
+  'ناصر القطامي': 'Nasser_Alqatami_128kbps',
+  'محمد جبريل': 'Muhammad_Jibreel_128kbps',
+  'الحصري (مجود)': 'Husary_128kbps_Mujawwad',
+  'عبد الباسط (مجود)': 'Abdul_Basit_Mujawwad_128kbps',
+  'الحصري المعلّم': 'Husary_Muallim_128kbps',
+  'المنشاوي المعلّم': 'Minshawy_Teacher_128kbps',
 };
 
 final _mqDia = RegExp(r'[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]');

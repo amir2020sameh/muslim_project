@@ -207,7 +207,7 @@ jobs:
           cut 68.2 81.0 shahada
           cut 190.1 201.0 tahlil
           for i in 0 1 2 3 4; do for k in soon missed remind; do cp assets/alerts/hayya.mp3 assets/alerts/${k}_$i.mp3; done; done
-          for k in chime fast sadaqa qada zikr_1 zikr_3; do cp assets/alerts/takbir.mp3 assets/alerts/$k.mp3; done
+          for k in chime fast sadaqa qada zikr_1 zikr_3 zikr_4; do cp assets/alerts/takbir.mp3 assets/alerts/$k.mp3; done
           cp assets/alerts/shahada.mp3 assets/alerts/zikr_0.mp3
           cp assets/alerts/tahlil.mp3 assets/alerts/zikr_2.mp3
           if [ -f sounds/voice/links.txt ]; then
@@ -381,20 +381,21 @@ jobs:
 
               fun zikr(c: Context) {
                   val sp = c.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
-                  val iv = sp.getLong("flutter.zkEvery", 0L) * 60000L
-                  if (iv <= 0L) return
                   val quiet = sp.getBoolean("flutter.zkQuiet", true)
+                  val t = listOf("صلِّ على النبي ﷺ", "اذكر الله", "لا إله إلا الله", "سبحان الله", "أستغفر الله")
                   val cal = java.util.Calendar.getInstance()
-                  var at = (System.currentTimeMillis() / iv + 1) * iv
-                  while (quiet) {
-                      cal.timeInMillis = at
-                      val h = cal.get(java.util.Calendar.HOUR_OF_DAY)
-                      if (h in 6..22) break
-                      at += iv
+                  for (i in 0..4) {
+                      val iv = sp.getLong("flutter.zkEvery_" + i, 0L) * 60000L
+                      if (iv <= 0L) continue
+                      val off = i * 60000L
+                      var at = ((System.currentTimeMillis() - off) / iv + 1) * iv + off
+                      while (quiet) {
+                          cal.timeInMillis = at
+                          if (cal.get(java.util.Calendar.HOUR_OF_DAY) in 6..22) break
+                          at += iv
+                      }
+                      arm(c, 9000000 + i, at, "zikr_" + i, t[i], "ألا بذكر الله تطمئن القلوب", "")
                   }
-                  val t = listOf("صلِّ على النبي ﷺ", "اذكر الله", "لا إله إلا الله", "سبحان الله وبحمده")
-                  val n = ((at / iv) % 4).toInt()
-                  arm(c, 9000000, at, "zikr_" + n, t[n], "ألا بذكر الله تطمئن القلوب", "")
               }
 
               fun rearm(c: Context) {
@@ -426,7 +427,7 @@ jobs:
                   }
                   val id = i.getIntExtra("id", 0)
                   if (id != 0) Alarms.forget(c, id)
-                  if (id == 9000000) Alarms.zikr(c)
+                  if (id in 9000000..9000004) Alarms.zikr(c)
                   val s = Intent(c, AdhanService::class.java)
                       .putExtra("id", id)
                       .putExtra("sound", i.getStringExtra("sound") ?: "")

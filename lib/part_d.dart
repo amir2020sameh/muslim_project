@@ -432,6 +432,12 @@ class SeerahPage extends StatelessWidget {
         const Padding(
             padding: EdgeInsets.only(bottom: 10),
             child: Text('قصص سيدنا محمد ﷺ مرتبة من المولد إلى الوفاة', textAlign: TextAlign.center, style: TextStyle(fontSize: 14))),
+        Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: FilledButton.icon(
+                onPressed: () => Navigator.push(c, MaterialPageRoute(builder: (_) => const ArchiveFiles('seera_nabawiya_al3awadi', 'السيرة صوتيًا - نبيل العوضي'))),
+                icon: const Icon(Icons.headphones_rounded),
+                label: const Text('استمع للسيرة كاملة بالحلقات'))),
         for (var i = 0; i < seerah.length; i++)
           Fx(
               i < 8 ? i : 0,

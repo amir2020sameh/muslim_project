@@ -658,6 +658,10 @@ class KidsSurah extends StatefulWidget {
 class _KS extends State<KidsSurah> {
   final ap = AudioPlayer();
   int v = 1, run = 0, rep = 0;
+  Widget kidsVoice() => DropdownButton<String>(
+      value: S.i.p.getString('kidsReciter') ?? 'Husary_Muallim_128kbps',
+      items: [for (final e in reciters.entries) DropdownMenuItem(value: e.value, child: Text(e.key, style: const TextStyle(fontSize: 13)))],
+      onChanged: (x) => setState(() => S.i.p.setString('kidsReciter', x!)));
   bool playing = false;
   int get n => quran.getVerseCount(widget.s);
   int get reps => S.i.n('reps', 3);
@@ -686,7 +690,7 @@ class _KS extends State<KidsSurah> {
     }
     final my = ++run;
     setState(() => playing = true);
-    final u = 'https://everyayah.com/data/Husary_128kbps/${widget.s.toString().padLeft(3, '0')}${v.toString().padLeft(3, '0')}.mp3';
+    final u = 'https://everyayah.com/data/${S.i.p.getString('kidsReciter') ?? 'Husary_Muallim_128kbps'}/${widget.s.toString().padLeft(3, '0')}${v.toString().padLeft(3, '0')}.mp3';
     try {
       for (var r = 1; r <= reps && my == run; r++) {
         setState(() => rep = r);
@@ -722,7 +726,7 @@ class _KS extends State<KidsSurah> {
     return pg(
         c,
         'سورة ${quran.getSurahNameArabic(widget.s)}',
-        Column(children: [
+        Column(children: [kidsVoice(), 
           Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: ClipRRect(
