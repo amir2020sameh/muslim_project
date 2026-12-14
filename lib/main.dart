@@ -596,10 +596,15 @@ void main() async {
       }
     } catch (_) {}
   }
+  ErrorWidget.builder = (d) => Material(child: Center(child: Text('${d.exception}', textDirection: TextDirection.ltr)));
   trackStartMs();
-  await initNotif();
-  reschedule();
   runApp(const App());
+  try {
+    await initNotif();
+    reschedule();
+  } catch (e) {
+    debugPrint('init failed: $e');
+  }
   Future.delayed(const Duration(seconds: 3), monthSummaryPrompt);
   coords().then((_) {}, onError: (_) {});
 }

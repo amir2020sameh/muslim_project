@@ -448,7 +448,7 @@ class _MPS extends State<MushafPage> {
       final s = d['surah'] as int, a = d['start'] as int, b = d['end'] as int;
       if (a == 1) {
         spans.add(TextSpan(text: 'سُورَةُ ${quran.getSurahNameArabic(s)}\n', style: const TextStyle(color: gold, fontWeight: FontWeight.bold)));
-        if (s != 1 && s != 9) spans.add(const WidgetSpan(child: SizedBox(width: double.infinity, child: Padding(padding: EdgeInsets.symmetric(vertical: 10), child: Text('بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ', textAlign: TextAlign.center, style: TextStyle(fontFamily: 'QuranFont', fontSize: 22, color: gold))))));
+        if (s != 1 && s != 9) spans.add(const TextSpan(text: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ\n', style: TextStyle(color: gold)));
       }
       for (var v = a; v <= b; v++) {
         final plain = quran.getVerse(s, v), full = quran.getVerse(s, v, verseEndSymbol: true);

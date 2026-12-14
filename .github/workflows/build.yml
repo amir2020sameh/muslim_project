@@ -771,6 +771,11 @@ jobs:
           name: muslim-apk
           path: build/app/outputs/flutter-apk/app-*-release.apk
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alerts
+          path: assets/alerts
+
       - name: Publish release (for in-app updates)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -781,7 +786,6 @@ jobs:
   ios:
     needs: build
     runs-on: macos-latest
-    continue-on-error: true
     permissions:
       contents: write
     steps:
@@ -793,6 +797,11 @@ jobs:
         with:
           name: appdata
           path: assets/data
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: alerts
+          path: assets/alerts
 
       - uses: subosito/flutter-action@v2
         with:
@@ -807,7 +816,7 @@ jobs:
           mkdir -p assets/data
           python3 - <<'PYA'
           s = open('pubspec.yaml').read()
-          s = s.replace('\nflutter:\n', '\nflutter:\n  assets:\n    - assets/data/\n', 1)
+          s = s.replace('\nflutter:\n', '\nflutter:\n  assets:\n    - assets/data/\n    - assets/alerts/\n', 1)
           open('pubspec.yaml', 'w').write(s)
           PYA
           mkdir -p assets/fonts
@@ -827,6 +836,7 @@ jobs:
           /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName Muslim" ios/Runner/Info.plist || true
           flutter build ios --release --no-codesign --build-number=${{ github.run_number }} --build-name=1.0.${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }} --dart-define=REPO=${{ github.repository }}
           mkdir -p Payload
+          test -f build/ios/iphoneos/Runner.app/Frameworks/App.framework/App || { echo "IOS APP IS EMPTY"; exit 1; }
           cp -R build/ios/iphoneos/Runner.app Payload/
           zip -qry muslim-ios-unsigned.ipa Payload
 
