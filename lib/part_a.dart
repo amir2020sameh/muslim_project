@@ -302,6 +302,12 @@ const reciters = <String, String>{
 
 final _mqDia = RegExp(r'[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]');
 
+// لفظ الجلالة وكلمة (رب) باللون الأحمر
+bool isHolyName(String w) {
+  final x = w.replaceAll(_mqDia, '').replaceAll('ٱ', 'ا');
+  return RegExp(r'^[وفبلت]*(الله|لله|اللهم)$').hasMatch(x) || RegExp(r'^[وفبل]*رب(ه|ها|هم|هما|هن|ك|كم|كما|كن|ي|نا)?$').hasMatch(x);
+}
+
 // كلمات الآية (من غير رمز نهاية الآية)
 List<String> mqWords(int s, int v) => quran.getVerse(s, v).trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
 
@@ -436,43 +442,62 @@ class _MPS extends State<MushafPage> {
     }
   }
 
-  TextStyle st(double f) => TextStyle(fontFamily: 'QuranFont', fontSize: f, height: 1.9, color: dk(context) ? Colors.white : const Color(0xFF1B1B1B));
+  TextStyle st(double f) => TextStyle(fontFamily: 'QuranFont', fontSize: f, height: 1.9, color: const Color(0xFF14213D));
 
   Widget one(int pg) => ValueListenableBuilder<(int, int, int)>(valueListenable: hl, builder: (_, h, __) => page(pg, h));
 
   Widget page(int pg, (int, int, int) h) {
     final spans = <InlineSpan>[];
-    final dark = dk(context);
+    final boxes = <PlaceholderDimensions>[];
+    final boxSpans = <int, (int, bool)>{};
     final verseBg = gold.withOpacity(.10), wordBg = gold.withOpacity(.55);
     for (final d in quran.getPageData(pg)) {
       final s = d['surah'] as int, a = d['start'] as int, b = d['end'] as int;
       if (a == 1) {
-        spans.add(TextSpan(text: 'سُورَةُ ${quran.getSurahNameArabic(s)}\n', style: const TextStyle(color: gold, fontWeight: FontWeight.bold)));
-        if (s != 1 && s != 9) spans.add(const TextSpan(text: 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ\n', style: TextStyle(color: gold)));
+        if (spans.isNotEmpty) spans.add(const TextSpan(text: '\n'));
+        boxSpans[spans.length] = (s, s != 1 && s != 9);
+        spans.add(const TextSpan());
+        spans.add(const TextSpan(text: '\n'));
       }
       for (var v = a; v <= b; v++) {
-        final plain = quran.getVerse(s, v), full = quran.getVerse(s, v, verseEndSymbol: true);
-        final tail = full.startsWith(plain) ? full.substring(plain.length) : ' ';
-        final act = h.$1 == s && h.$2 == v;
+                final act = h.$1 == s && h.$2 == v;
         final ws = mqWords(s, v);
         for (var i = 0; i < ws.length; i++) {
           final on = act && h.$3 == i;
-          spans.add(TextSpan(text: ws[i], style: on ? TextStyle(backgroundColor: wordBg, color: dark ? Colors.white : Colors.black) : (act ? TextStyle(backgroundColor: verseBg) : null)));
+          spans.add(TextSpan(text: ws[i], style: on ? TextStyle(backgroundColor: wordBg, color: Colors.black) : TextStyle(backgroundColor: act ? verseBg : null, color: isHolyName(ws[i]) ? const Color(0xFFE53935) : null)));
           if (i < ws.length - 1) spans.add(TextSpan(text: ' ', style: act ? TextStyle(backgroundColor: verseBg) : null));
         }
-        spans.add(TextSpan(text: '$tail '));
+        spans.add(TextSpan(text: ' ($v) ', style: const TextStyle(color: Color(0xFF129A4F), fontFamily: 'Roboto')));
       }
     }
     return LayoutBuilder(builder: (c, bc) {
       final w = bc.maxWidth - 52, hh = bc.maxHeight - 76;
       final key = '$pg|${w.round()}|${hh.round()}';
+      // رأس السورة: الاسم ثم البسملة في المنتصف
+      boxes.clear();
+      for (final e in boxSpans.entries) {
+        final (sn, bas) = e.value;
+        final bh = bas ? 92.0 : 36.0;
+        boxes.add(PlaceholderDimensions(size: Size(w, bh), alignment: PlaceholderAlignment.middle));
+        spans[e.key] = WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: SizedBox(
+                width: w,
+                height: bh,
+                child: Column(children: [
+                  SizedBox(height: 32, child: FittedBox(child: Text('سُورَةُ ${quran.getSurahNameArabic(sn)}', style: const TextStyle(fontFamily: 'QuranFont', color: Color(0xFF9A7B1F))))),
+                  if (bas) Expanded(child: FractionallySizedBox(widthFactor: .75, child: const FittedBox(child: Text('﷽', textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'QuranFont', color: Colors.black))))),
+                ])));
+      }
       var lo = fit[key] ?? 0;
       if (lo == 0) {
         lo = 12.0;
         var hi = 42.0;
         for (var i = 0; i < 9; i++) {
           final mid = (lo + hi) / 2;
-          final tp = TextPainter(text: TextSpan(style: st(mid), children: spans), textDirection: TextDirection.rtl, textAlign: TextAlign.justify)..layout(maxWidth: w);
+          final tp = TextPainter(text: TextSpan(style: st(mid), children: spans), textDirection: TextDirection.rtl, textAlign: TextAlign.justify)
+            ..setPlaceholderDimensions(boxes)
+            ..layout(maxWidth: w);
           if (tp.height <= hh) {
             lo = mid;
           } else {
@@ -485,9 +510,10 @@ class _MPS extends State<MushafPage> {
           padding: const EdgeInsets.fromLTRB(10, 0, 10, 6),
           child: Column(children: [
             Expanded(
-                child: G(
-                    pad: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                    child: Center(child: Text.rich(TextSpan(style: st(lo), children: spans), textAlign: TextAlign.justify, textDirection: TextDirection.rtl)))),
+                child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16)),
+                    child: Center(child: Text.rich(TextSpan(style: st(lo), children: spans), textAlign: TextAlign.justify, textDirection: TextDirection.rtl, textScaler: TextScaler.noScaling)))),
             Padding(padding: const EdgeInsets.only(top: 4), child: Text('$pg', style: const TextStyle(color: gold, fontSize: 16))),
           ]));
     });
