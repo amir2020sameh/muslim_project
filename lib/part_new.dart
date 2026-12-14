@@ -32,11 +32,50 @@ class LearnSalah extends StatelessWidget {
   Widget build(BuildContext c) => lessonList(c, 'تعليم الصلاة', salahLessons);
 }
 
+const kSahabaAudio = 'way2sona_20160319_2229';
+String normAr(String x) => x.replaceAll(RegExp('[أإآ]'), 'ا');
+
 class SahabaPage extends StatelessWidget {
   const SahabaPage({super.key});
   @override
-  Widget build(BuildContext c) => lessonList(c, 'قصص الصحابة', sahaba,
-      top: Padding(padding: const EdgeInsets.only(bottom: 12), child: FilledButton.icon(onPressed: () => Navigator.push(c, MaterialPageRoute(builder: (_) => const ArchiveSearch('قصص الصحابة'))), icon: const Icon(Icons.headphones_rounded), label: const Text('استمع لقصص الصحابة داخل التطبيق'))));
+  Widget build(BuildContext c) {
+    void go(Widget w) => Navigator.push(c, MaterialPageRoute(builder: (_) => w));
+    Widget tile(String t, IconData i, Widget w) => Padding(padding: const EdgeInsets.only(bottom: 10), child: G(onTap: () => go(w), child: Row(children: [Expanded(child: Text(t, style: const TextStyle(fontSize: 18))), Icon(i, color: gold)])));
+    return DefaultTabController(
+        length: 2,
+        child: pg(
+            c,
+            'قصص الصحابة',
+            Column(children: [
+              const TabBar(tabs: [Tab(text: 'قراءة'), Tab(text: 'استماع')]),
+              Expanded(
+                  child: TabBarView(children: [
+                ListView(padding: const EdgeInsets.all(12), children: [for (final x in sahaba) tile(x.$1, Icons.menu_book_rounded, SahabiPage(x.$1, x.$2))]),
+                ListView(padding: const EdgeInsets.all(12), children: [
+                  tile('شخصيات وعِبَر - نبيل العوضي', Icons.headphones_rounded, const ArchiveFiles(kSahabaAudio, 'شخصيات وعِبَر')),
+                  tile('الخلفاء الراشدون - نبيل العوضي', Icons.headphones_rounded, const ArchiveFiles('Selselet_Kholafa2_A-Rachidin_Cheikh_Nabil_Al-awadi_up-by-muslem', 'الخلفاء الراشدون')),
+                  tile('بحث عن تسجيلات أخرى', Icons.search, const ArchiveSearch('قصص الصحابة')),
+                ]),
+              ])),
+            ])));
+  }
+}
+
+class SahabiPage extends StatelessWidget {
+  final String name, text;
+  const SahabiPage(this.name, this.text, {super.key});
+  @override
+  Widget build(BuildContext c) => pg(
+      c,
+      name,
+      ListView(padding: const EdgeInsets.all(14), children: [
+        FilledButton.icon(
+            onPressed: () => Navigator.push(c, MaterialPageRoute(builder: (_) => ArchiveFiles(kSahabaAudio, name, filter: name.startsWith('أبو بكر') ? 'بكر' : name.split(' ').first))),
+            icon: const Icon(Icons.headphones_rounded),
+            label: const Text('استمع للقصة')),
+        const SizedBox(height: 12),
+        G(child: SelectableText(text, style: TextStyle(fontSize: S.i.f('fs', 22) - 2, height: 2.1))),
+      ]));
 }
 
 const salahLessons = <(String, String)>[
@@ -91,7 +130,7 @@ class _ZkS extends State<ZikrSettings> {
           for (var i = 0; i < 5; i++) ...[
             Text(names[i], style: const TextStyle(fontSize: 18, color: gold)),
             Wrap(spacing: 8, children: [
-              for (final v in [0, 5, 10, 15, 30, 60, 120, 180]) ChoiceChip(label: Text(v == 0 ? 'إيقاف' : '$v د'), selected: S.i.n('zkEvery_$i', 0) == v, onSelected: (_) => set('zkEvery_$i', v)),
+              for (final v in [0, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 20, 30, 45, 60, 120, 180]) ChoiceChip(label: Text(v == 0 ? 'إيقاف' : '$v د'), selected: S.i.n('zkEvery_$i', 0) == v, onSelected: (_) => set('zkEvery_$i', v)),
             ]),
             const SizedBox(height: 10),
           ],
@@ -220,8 +259,8 @@ class _ArS extends State<ArchiveSearch> {
 }
 
 class ArchiveFiles extends StatefulWidget {
-  final String id, title;
-  const ArchiveFiles(this.id, this.title, {super.key});
+  final String id, title, filter;
+  const ArchiveFiles(this.id, this.title, {super.key, this.filter = ''});
   @override
   State<ArchiveFiles> createState() => _ArF();
 }
@@ -293,7 +332,7 @@ class _ArF extends State<ArchiveFiles> {
           builder: (_, s) {
             if (s.hasError) return const Center(child: Text('تأكد من الإنترنت'));
             if (!s.hasData) return const Center(child: CircularProgressIndicator());
-            names = [for (final x in (s.data!['files'] as List? ?? [])) if ('${x['name']}'.toLowerCase().endsWith('.mp3')) '${x['name']}'];
+            names = [for (final x in (s.data!['files'] as List? ?? [])) if ('${x['name']}'.toLowerCase().endsWith('.mp3') && normAr('${x['name']}').contains(normAr(widget.filter))) '${x['name']}'];
             names.sort((a, b) => a.replaceAllMapped(RegExp(r'\d+'), (m) => m[0]!.padLeft(4, '0')).compareTo(b.replaceAllMapped(RegExp(r'\d+'), (m) => m[0]!.padLeft(4, '0'))));
             return ListView.builder(
                 itemCount: names.length,

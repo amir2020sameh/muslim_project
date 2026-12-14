@@ -210,6 +210,10 @@ jobs:
           for k in chime fast sadaqa qada zikr_1 zikr_3 zikr_4; do cp assets/alerts/takbir.mp3 assets/alerts/$k.mp3; done
           cp assets/alerts/shahada.mp3 assets/alerts/zikr_0.mp3
           cp assets/alerts/tahlil.mp3 assets/alerts/zikr_2.mp3
+          dl() { curl -fsSL --retry 3 --max-time 120 -o "assets/alerts/$2.mp3" "https://raw.githubusercontent.com/rn0x/Adhkar-json/main/audio/$1.mp3" || { echo "DHIKR AUDIO FAILED $1"; exit 1; }; }
+          dl 98 zikr_0
+          dl 91 zikr_3
+          dl 96 zikr_4
           if [ -f sounds/voice/links.txt ]; then
             while read -r name url; do
               if [[ -n "$name" && -n "$url" && "$name" != \#* ]]; then
@@ -383,18 +387,26 @@ jobs:
                   val sp = c.getSharedPreferences("FlutterSharedPreferences", Context.MODE_PRIVATE)
                   val quiet = sp.getBoolean("flutter.zkQuiet", true)
                   val t = listOf("صلِّ على النبي ﷺ", "اذكر الله", "لا إله إلا الله", "سبحان الله", "أستغفر الله")
+                  val ivs = (0..4).map { sp.getLong("flutter.zkEvery_" + it, 0L).toInt() }
+                  if (ivs.all { it <= 0 }) return
                   val cal = java.util.Calendar.getInstance()
-                  for (i in 0..4) {
-                      val iv = sp.getLong("flutter.zkEvery_" + i, 0L) * 60000L
-                      if (iv <= 0L) continue
-                      val off = i * 60000L
-                      var at = ((System.currentTimeMillis() - off) / iv + 1) * iv + off
-                      while (quiet) {
-                          cal.timeInMillis = at
-                          if (cal.get(java.util.Calendar.HOUR_OF_DAY) in 6..22) break
-                          at += iv
+                  cal.set(java.util.Calendar.HOUR_OF_DAY, 0)
+                  cal.set(java.util.Calendar.MINUTE, 0)
+                  cal.set(java.util.Calendar.SECOND, 0)
+                  cal.set(java.util.Calendar.MILLISECOND, 0)
+                  val start = cal.timeInMillis
+                  val now = System.currentTimeMillis()
+                  val pending = mutableListOf<Int>()
+                  for (m in 1 until 2880) {
+                      for (i in 0..4) if (ivs[i] > 0 && m % ivs[i] == 0 && i !in pending) pending.add(i)
+                      if (pending.isEmpty()) continue
+                      val j = pending.removeAt(0)
+                      val at = start + m * 60000L
+                      cal.timeInMillis = at
+                      if (at > now && (!quiet || cal.get(java.util.Calendar.HOUR_OF_DAY) in 6..22)) {
+                          arm(c, 9000000, at, "zikr_" + j, t[j], "ألا بذكر الله تطمئن القلوب", "")
+                          return
                       }
-                      arm(c, 9000000 + i, at, "zikr_" + i, t[i], "ألا بذكر الله تطمئن القلوب", "")
                   }
               }
 
