@@ -43,14 +43,37 @@ int tsLev(String a, String b) {
   return prev[lb];
 }
 
+// اختلاف الحركات (فتحة/ضمة/كسرة/تنوين) بين المسموع والمكتوب. لو أحدهما بلا تشكيل نتجاوز.
+bool tsHarakatDiff(String heard, String exp) {
+  List<String> v(String x) => RegExp('[\u064B-\u0650]').allMatches(x).map((e) => e[0]!.replaceAll('\u064B', '\u064E').replaceAll('\u064C', '\u064F').replaceAll('\u064D', '\u0650')).toList();
+  final a = v(heard), b = v(exp);
+  if (a.isEmpty || a.length != b.length) return false;
+  for (var i = 0; i < a.length; i++) {
+    if (a[i] != b[i]) return true;
+  }
+  return false;
+}
+
+final _tsSmall = RegExp('[\u0670\u06E5\u06E6\u06E7\u06E8]');
+
+// صارمة: الكلمة لازم تطابق نص المصحف حرفًا بحرف. التساهل بالهيكل يسمح فقط
+// لما يكون في المصحف ألف خنجرية أو حرف صغير (مثل الصلوة/الكتاب)، أو لو فعّلت التساهل.
 bool tsMatch(String heard, String exp, bool lenient) {
   final h = tsNorm(heard), e = tsNorm(exp);
   if (h == e) return true;
   final hs = tsSkel(heard), es = tsSkel(exp);
+  if (exp.contains(_tsSmall) && hs == es) return true;
+  if (!lenient) return false;
   if (hs == es) return true;
   final len = m.max(hs.length, es.length);
-  final tol = !lenient ? 0 : (len >= 7 ? 2 : (len >= 4 ? 1 : 0));
-  return tsLev(hs, es) <= tol;
+  return tsLev(hs, es) <= (len >= 7 ? 2 : (len >= 4 ? 1 : 0));
+}
+
+double tsSim(String heard, String exp, bool lenient) {
+  if (tsMatch(heard, exp, lenient)) return 1;
+  final h = tsNorm(heard), e = tsNorm(exp);
+  final l = m.max(h.length, e.length);
+  return l == 0 ? 0 : m.min(.84, 1 - tsLev(h, e) / l);
 }
 
 class TsTok {
@@ -61,39 +84,80 @@ class TsTok {
   TsTok(this.t, this.score);
 }
 
-// يوزّع الكلمات المسموعة على كلمات النص بالترتيب. يرجّع موضع المؤشر الجديد.
+// محاذاة (Edit distance) بين المسموع ونص الآيات بدءًا من موضع الوقوف.
+// لا يُعلَّم شيء إلا لو الكلام فعلًا يشبه النص. يرجّع موضع المؤشر الجديد.
 int tsAlign(List<TsTok> toks, List<int> sc, int base, List<String> heard, bool fin, bool lenient) {
   for (var i = base; i < sc.length; i++) {
     toks[sc[i]].st = 0;
     toks[sc[i]].heard = '';
   }
-  var p = base;
-  final n = heard.length; // آخر كلمة في النتيجة المؤقتة قد تكون ناقصة
-  for (var k = 0; k < n && p < sc.length; k++) {
-    final w = heard[k];
-    bool mt(int o) => p + o < sc.length && tsMatch(w, toks[sc[p + o]].t, lenient);
-    if (!fin && k == n - 1 && !mt(0)) break;
-    if (mt(0)) {
-      toks[sc[p]].st = 1;
-      p++;
-    } else if (tsNorm(w).length < 2) {
-      continue;
-    } else if (mt(1)) {
-      toks[sc[p]].st = 3;
-      toks[sc[p + 1]].st = 1;
-      p += 2;
-    } else if (mt(2)) {
-      toks[sc[p]].st = 3;
-      toks[sc[p + 1]].st = 3;
-      toks[sc[p + 2]].st = 1;
-      p += 3;
-    } else {
-      toks[sc[p]].st = 2;
-      toks[sc[p]].heard = w;
-      p++;
+  final hw = heard.where((w) => tsNorm(w).isNotEmpty).toList();
+  final n = hw.length, mE = m.min(sc.length - base, n + 4);
+  if (n == 0 || mE <= 0) return base;
+  final sim = [for (var i = 0; i < n; i++) [for (var j = 0; j < mE; j++) tsSim(hw[i], toks[sc[base + j]].t, lenient)]];
+  double cost(int i, int j) => sim[i][j] >= .5 ? 1 - sim[i][j] : 1.7;
+  final d = List.generate(n + 1, (_) => List<double>.filled(mE + 1, 0));
+  final bt = List.generate(n + 1, (_) => List<int>.filled(mE + 1, 0)); // 0 تطابق، 1 كلمة مسموعة زائدة، 2 كلمة نص متروكة
+  for (var i = 1; i <= n; i++) {
+    d[i][0] = i * 1.0;
+    bt[i][0] = 1;
+  }
+  for (var j = 1; j <= mE; j++) {
+    d[0][j] = j * .9;
+    bt[0][j] = 2;
+  }
+  for (var i = 1; i <= n; i++) {
+    for (var j = 1; j <= mE; j++) {
+      var best = d[i - 1][j - 1] + cost(i - 1, j - 1), c = 0;
+      if (d[i - 1][j] + 1 < best) {
+        best = d[i - 1][j] + 1;
+        c = 1;
+      }
+      if (d[i][j - 1] + .9 < best) {
+        best = d[i][j - 1] + .9;
+        c = 2;
+      }
+      d[i][j] = best;
+      bt[i][j] = c;
     }
   }
-  return p;
+  var bj = 0;
+  for (var j = 1; j <= mE; j++) {
+    if (d[n][j] < d[n][bj]) bj = j;
+  }
+  final pairs = <List<int>>[]; // [مسموع، نص]
+  var i = n, j = bj;
+  while (i > 0 || j > 0) {
+    final c = bt[i][j];
+    if (c == 0) {
+      if (sim[i - 1][j - 1] >= .5) pairs.add([i - 1, j - 1]);
+      i--;
+      j--;
+    } else if (c == 1) {
+      i--;
+    } else {
+      j--;
+    }
+  }
+  var ps = pairs.reversed.toList();
+  if (!fin) ps = ps.where((p) => p[0] != n - 1 || sim[p[0]][p[1]] >= 1).toList(); // آخر كلمة قد تكون ناقصة
+  final good = ps.where((p) => sim[p[0]][p[1]] >= 1).length;
+  if (good == 0 || (n >= 3 && good < n * .4)) return base; // كلام ما يشبه الآيات: لا نعلّم شيئًا
+  final lastJ = ps.last[1];
+  final used = ps.map((p) => p[1]).toSet();
+  for (var k = 0; k < lastJ; k++) {
+    if (!used.contains(k)) toks[sc[base + k]].st = 3;
+  }
+  for (final p in ps) {
+    final t = toks[sc[base + p[1]]];
+    if (sim[p[0]][p[1]] >= 1) {
+      t.st = 1;
+    } else {
+      t.st = 2;
+      t.heard = hw[p[0]];
+    }
+  }
+  return base + lastJ + 1;
 }
 
 List<String> tsStripBasmala(List<String> h) {

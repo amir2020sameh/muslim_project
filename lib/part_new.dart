@@ -146,6 +146,52 @@ const salahExtra = <(String, String)>[
   ('صلاة الجنازة', 'أربع تكبيرات بلا ركوع ولا سجود:\nالأولى: الفاتحة.\nالثانية: الصلاة الإبراهيمية.\nالثالثة: اللهم اغفر له وارحمه وعافه واعف عنه، وأكرم نزله ووسع مدخله.\nالرابعة: وقفة قصيرة ثم تسليمة واحدة (أو اثنتان).\nوهي فرض كفاية.'),
 ];
 
+const kSahabaAudio = 'way2sona_20160319_2229';
+String normAr(String x) => x.replaceAll(RegExp('[أإآ]'), 'ا');
+
+class SahabaPage extends StatelessWidget {
+  const SahabaPage({super.key});
+  @override
+  Widget build(BuildContext c) {
+    void go(Widget w) => Navigator.push(c, MaterialPageRoute(builder: (_) => w));
+    Widget tile(String t, IconData i, Widget w) => Padding(padding: const EdgeInsets.only(bottom: 10), child: G(onTap: () => go(w), child: Row(children: [Expanded(child: Text(t, style: const TextStyle(fontSize: 18))), Icon(i, color: gold)])));
+    return DefaultTabController(
+        length: 2,
+        child: pg(
+            c,
+            'قصص الصحابة',
+            Column(children: [
+              const TabBar(tabs: [Tab(text: 'قراءة'), Tab(text: 'استماع')]),
+              Expanded(
+                  child: TabBarView(children: [
+                ListView(padding: const EdgeInsets.all(12), children: [for (final x in sahaba) tile(x.$1, Icons.menu_book_rounded, SahabiPage(x.$1, x.$2))]),
+                ListView(padding: const EdgeInsets.all(12), children: [
+                  tile('شخصيات وعِبَر - نبيل العوضي', Icons.headphones_rounded, const ArchiveFiles(kSahabaAudio, 'شخصيات وعِبَر')),
+                  tile('الخلفاء الراشدون - نبيل العوضي', Icons.headphones_rounded, const ArchiveFiles('Selselet_Kholafa2_A-Rachidin_Cheikh_Nabil_Al-awadi_up-by-muslem', 'الخلفاء الراشدون')),
+                  tile('بحث عن تسجيلات أخرى', Icons.search, const ArchiveSearch('قصص الصحابة')),
+                ]),
+              ])),
+            ])));
+  }
+}
+
+class SahabiPage extends StatelessWidget {
+  final String name, text;
+  const SahabiPage(this.name, this.text, {super.key});
+  @override
+  Widget build(BuildContext c) => pg(
+      c,
+      name,
+      ListView(padding: const EdgeInsets.all(14), children: [
+        FilledButton.icon(
+            onPressed: () => Navigator.push(c, MaterialPageRoute(builder: (_) => ArchiveFiles(kSahabaAudio, name, filter: name.startsWith('أبو بكر') ? 'بكر' : name.split(' ').first))),
+            icon: const Icon(Icons.headphones_rounded),
+            label: const Text('استمع للقصة')),
+        const SizedBox(height: 12),
+        G(child: SelectableText(text, style: TextStyle(fontSize: S.i.f('fs', 22) - 2, height: 2.1))),
+      ]));
+}
+
 const salahLessons = <(String, String)>[
   ('١. الوضوء', 'النية في القلب ثم: بسم الله.\nاغسل الكفين ثلاثًا.\nتمضمض واستنشق ثلاثًا.\nاغسل الوجه ثلاثًا.\nاغسل اليدين إلى المرفقين ثلاثًا، اليمنى ثم اليسرى.\nامسح الرأس والأذنين مرة.\nاغسل الرجلين إلى الكعبين ثلاثًا.\nثم قل: أشهد أن لا إله إلا الله وحده لا شريك له، وأشهد أن محمدًا عبده ورسوله.\nنواقضه: الخارج من السبيلين، والنوم المستغرق، وزوال العقل، وأكل لحم الإبل ومس الفرج على خلاف بين العلماء.'),
   ('٢. قبل الدخول في الصلاة', 'تأكد من دخول الوقت والطهارة وستر العورة واستقبال القبلة.\nردد مع المؤذن، وقل عند الحيعلتين: لا حول ولا قوة إلا بالله، ثم صل على النبي ﷺ وقل: اللهم رب هذه الدعوة التامة والصلاة القائمة آت محمدًا الوسيلة والفضيلة وابعثه مقامًا محمودًا الذي وعدته.\nاتخذ سترة، وانو الصلاة بقلبك.'),
