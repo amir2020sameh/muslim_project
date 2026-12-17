@@ -91,7 +91,7 @@ jobs:
           cp -r lib /tmp/lib_src
           flutter create . --platforms android --project-name muslim_app --org com.muslim
           cp -r /tmp/lib_src/. lib/
-          flutter pub add adhan geolocator shared_preferences flutter_compass quran timezone audioplayers file_picker:^8.1.2 path_provider permission_handler url_launcher flutter_local_notifications:17.2.4 speech_to_text:^7.0.0
+          flutter pub add adhan geolocator shared_preferences flutter_compass quran timezone audioplayers record whisper_flutter_new file_picker:^8.1.2 path_provider permission_handler url_launcher flutter_local_notifications:17.2.4 speech_to_text:^7.0.0
           flutter pub add --dev flutter_launcher_icons
           mkdir -p assets/sounds assets/data android/app/src/main/res/raw
           cat > android/app/src/main/res/raw/keep.xml <<'K'
@@ -210,10 +210,10 @@ jobs:
           for k in chime fast sadaqa qada zikr_1 zikr_3 zikr_4; do cp assets/alerts/takbir.mp3 assets/alerts/$k.mp3; done
           cp assets/alerts/shahada.mp3 assets/alerts/zikr_0.mp3
           cp assets/alerts/tahlil.mp3 assets/alerts/zikr_2.mp3
-          dl() { curl -fsSL --retry 3 --max-time 120 -o "assets/alerts/$2.mp3" "https://raw.githubusercontent.com/rn0x/Adhkar-json/main/audio/$1.mp3" || { echo "DHIKR AUDIO FAILED $1"; exit 1; }; }
-          dl 98 zikr_0
-          dl 91 zikr_3
-          dl 96 zikr_4
+          dl() { curl -fsSL --retry 3 --max-time 120 -o /tmp/z.mp3 "https://raw.githubusercontent.com/rn0x/Adhkar-json/main/audio/$1.mp3" || { echo "DHIKR AUDIO FAILED $1"; exit 1; }; ffmpeg -loglevel error -y -t $3 -i /tmp/z.mp3 -af "afade=t=out:st=$(python3 -c "print($3-0.15)"):d=0.15" "assets/alerts/$2.mp3"; }
+          dl 98 zikr_0 4.7
+          dl 91 zikr_3 3.2
+          dl 96 zikr_4 4.2
           if [ -f sounds/voice/links.txt ]; then
             while read -r name url; do
               if [[ -n "$name" && -n "$url" && "$name" != \#* ]]; then
@@ -226,12 +226,16 @@ jobs:
           sed -i 's/^flutter:/flutter:\n  assets:\n    - assets\/sounds\/\n    - assets\/alerts\/\n    - assets\/data\//' pubspec.yaml
           mkdir -p assets/fonts
           curl -fsSL -o assets/fonts/Quran.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/amiriquran/AmiriQuran-Regular.ttf || echo "font download failed"
+          curl -fsSL -o assets/fonts/Quran2.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/amiri/Amiri-Regular.ttf || cp assets/fonts/Quran.ttf assets/fonts/Quran2.ttf
+          curl -fsSL -o assets/fonts/Quran3.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/scheherazadenew/ScheherazadeNew-Regular.ttf || cp assets/fonts/Quran.ttf assets/fonts/Quran3.ttf
+          curl -fsSL -o assets/fonts/Quran4.ttf https://raw.githubusercontent.com/raflyfahrezi/KFGQPC-Uthmanic-Script-HAFS-Regular/master/arabic.otf || cp assets/fonts/Quran.ttf assets/fonts/Quran4.ttf
+          curl -fsSL -o assets/fonts/Quran5.ttf https://raw.githubusercontent.com/AbuYusof/Quran-Fonts-HAFS-Uthmanic-Colored-By-Tajweed-Ruls/main/Fonts/KFGQPCHAFSColored-Bold.ttf || cp assets/fonts/Quran.ttf assets/fonts/Quran5.ttf
           python3 - <<'PYF'
           import os
           f = 'assets/fonts/Quran.ttf'
           if os.path.exists(f) and os.path.getsize(f) > 50000:
               s = open('pubspec.yaml').read()
-              s = s.replace('\nflutter:\n', '\nflutter:\n  fonts:\n    - family: QuranFont\n      fonts:\n        - asset: assets/fonts/Quran.ttf\n', 1)
+              s = s.replace('\nflutter:\n', '\nflutter:\n  fonts:\n    - family: QuranFont\n      fonts:\n        - asset: assets/fonts/Quran.ttf\n    - family: QuranFont2\n      fonts:\n        - asset: assets/fonts/Quran2.ttf\n    - family: QuranFont3\n      fonts:\n        - asset: assets/fonts/Quran3.ttf\n    - family: QuranFont4\n      fonts:\n        - asset: assets/fonts/Quran4.ttf\n    - family: QuranFont5\n      fonts:\n        - asset: assets/fonts/Quran5.ttf\n', 1)
               open('pubspec.yaml', 'w').write(s)
               print('quran font added')
           PYF
@@ -684,7 +688,7 @@ jobs:
                  '<receiver android:name=".AdhanReceiver" android:exported="false"><intent-filter>'
                  '<action android:name="android.intent.action.BOOT_COMPLETED"/>'
                  '<action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter></receiver>')
-          t = t.replace('<application', perm + '<application', 1).replace('</application>', rec + '</application>', 1)
+          t = t.replace('<application', perm + '<application android:usesCleartextTraffic="true"', 1).replace('</application>', rec + '</application>', 1)
           t = t.replace('android:label="muslim_app"', 'android:label="مسلم"')
           open(m, 'w', encoding='utf-8').write(t)
           g = 'android/app/build.gradle.kts'
@@ -812,7 +816,7 @@ jobs:
           cp -r lib /tmp/lib_src
           flutter create . --platforms ios --project-name muslim_app --org com.muslim
           cp -r /tmp/lib_src/. lib/
-          flutter pub add adhan geolocator shared_preferences flutter_compass quran timezone audioplayers file_picker:^8.1.2 path_provider permission_handler url_launcher flutter_local_notifications:17.2.4 speech_to_text:^7.0.0
+          flutter pub add adhan geolocator shared_preferences flutter_compass quran timezone audioplayers record whisper_flutter_new file_picker:^8.1.2 path_provider permission_handler url_launcher flutter_local_notifications:17.2.4 speech_to_text:^7.0.0
           mkdir -p assets/data
           python3 - <<'PYA'
           s = open('pubspec.yaml').read()
@@ -821,12 +825,16 @@ jobs:
           PYA
           mkdir -p assets/fonts
           curl -fsSL -o assets/fonts/Quran.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/amiriquran/AmiriQuran-Regular.ttf || echo "font download failed"
+          curl -fsSL -o assets/fonts/Quran2.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/amiri/Amiri-Regular.ttf || cp assets/fonts/Quran.ttf assets/fonts/Quran2.ttf
+          curl -fsSL -o assets/fonts/Quran3.ttf https://raw.githubusercontent.com/google/fonts/main/ofl/scheherazadenew/ScheherazadeNew-Regular.ttf || cp assets/fonts/Quran.ttf assets/fonts/Quran3.ttf
+          curl -fsSL -o assets/fonts/Quran4.ttf https://raw.githubusercontent.com/raflyfahrezi/KFGQPC-Uthmanic-Script-HAFS-Regular/master/arabic.otf || cp assets/fonts/Quran.ttf assets/fonts/Quran4.ttf
+          curl -fsSL -o assets/fonts/Quran5.ttf https://raw.githubusercontent.com/AbuYusof/Quran-Fonts-HAFS-Uthmanic-Colored-By-Tajweed-Ruls/main/Fonts/KFGQPCHAFSColored-Bold.ttf || cp assets/fonts/Quran.ttf assets/fonts/Quran5.ttf
           python3 - <<'PYF'
           import os
           f = 'assets/fonts/Quran.ttf'
           if os.path.exists(f) and os.path.getsize(f) > 50000:
               s = open('pubspec.yaml').read()
-              s = s.replace('\nflutter:\n', '\nflutter:\n  fonts:\n    - family: QuranFont\n      fonts:\n        - asset: assets/fonts/Quran.ttf\n', 1)
+              s = s.replace('\nflutter:\n', '\nflutter:\n  fonts:\n    - family: QuranFont\n      fonts:\n        - asset: assets/fonts/Quran.ttf\n    - family: QuranFont2\n      fonts:\n        - asset: assets/fonts/Quran2.ttf\n    - family: QuranFont3\n      fonts:\n        - asset: assets/fonts/Quran3.ttf\n    - family: QuranFont4\n      fonts:\n        - asset: assets/fonts/Quran4.ttf\n    - family: QuranFont5\n      fonts:\n        - asset: assets/fonts/Quran5.ttf\n', 1)
               open('pubspec.yaml', 'w').write(s)
               print('quran font added')
           PYF
@@ -850,3 +858,30 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "v1.0.${{ github.run_number }}" muslim-ios-unsigned.ipa --clobber
+
+  model:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Check existing model
+        id: chk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view quran-model --repo ${{ github.repository }} >/dev/null 2>&1; then echo "have=1" >> $GITHUB_OUTPUT; else echo "have=0" >> $GITHUB_OUTPUT; fi
+      - name: Convert Quran model to ggml and publish
+        if: steps.chk.outputs.have == '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q transformers numpy huggingface_hub safetensors
+          git clone --depth 1 https://github.com/ggerganov/whisper.cpp
+          git clone --depth 1 https://github.com/openai/whisper
+          python3 -c "from huggingface_hub import snapshot_download as s; s('tarteel-ai/whisper-base-ar-quran', local_dir='hf', allow_patterns=['*.json','*.txt','model.safetensors'])"
+          mkdir out
+          python3 whisper.cpp/models/convert-h5-to-ggml.py hf whisper out
+          cp out/ggml-model.bin ggml-base.bin
+          ls -la ggml-base.bin
+          gh release create quran-model ggml-base.bin --repo ${{ github.repository }} --title "Quran model" --notes "On-device Quran recitation model"

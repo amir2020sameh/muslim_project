@@ -309,7 +309,17 @@ bool isHolyName(String w) {
 }
 
 // كلمات الآية (من غير رمز نهاية الآية)
-List<String> mqWords(int s, int v) => quran.getVerse(s, v).trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+List<String> mqWords(int s, int v) => tsNoBasmala(s, v, quran.getVerse(s, v).trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList());
+
+// بعض النصوص تبدأ الآية الأولى بالبسملة، والبسملة تُعرض في سطر مستقل، فنحذفها من الآية
+List<String> tsNoBasmala(int s, int v, List<String> w) {
+  if (v != 1 || s == 1 || s == 9 || w.length <= 4) return w;
+  const b = ['بسم', 'الله', 'الرحمن', 'الرحيم'];
+  for (var i = 0; i < 4; i++) {
+    if (tsNorm(w[i]) != b[i]) return w;
+  }
+  return w.sublist(4);
+}
 
 // نهاية كل كلمة كنسبة من زمن الآية (حسب عدد الحروف، والكلمة الأخيرة تُمدّ غالبًا)
 List<double> mqEnds(List<String> w) {
@@ -442,7 +452,7 @@ class _MPS extends State<MushafPage> {
     }
   }
 
-  TextStyle st(double f) => TextStyle(fontFamily: 'QuranFont', fontSize: f, height: 1.9, color: const Color(0xFF14213D));
+  TextStyle st(double f) => TextStyle(fontFamily: S.i.p.getString('qfont') ?? 'QuranFont', fontSize: f, height: 1.9, color: const Color(0xFF14213D));
 
   Widget one(int pg) => ValueListenableBuilder<(int, int, int)>(valueListenable: hl, builder: (_, h, __) => page(pg, h));
 
@@ -486,7 +496,7 @@ class _MPS extends State<MushafPage> {
                 height: bh,
                 child: Column(children: [
                   SizedBox(height: 32, child: FittedBox(child: Text('سُورَةُ ${quran.getSurahNameArabic(sn)}', style: const TextStyle(fontFamily: 'QuranFont', color: Color(0xFF9A7B1F))))),
-                  if (bas) Expanded(child: FractionallySizedBox(widthFactor: .75, child: const FittedBox(child: Text('﷽', textDirection: TextDirection.rtl, style: TextStyle(fontFamily: 'QuranFont', color: Colors.black))))),
+                  if (bas) Expanded(child: FractionallySizedBox(widthFactor: .75, child: FittedBox(child: Text((S.i.p.getString('qfont') ?? 'QuranFont') == 'QuranFont' ? '﷽' : 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ', textDirection: TextDirection.rtl, style: TextStyle(fontFamily: S.i.p.getString('qfont') ?? 'QuranFont', color: Colors.black))))),
                 ])));
       }
       var lo = fit[key] ?? 0;
@@ -784,6 +794,11 @@ class Settings extends StatelessWidget {
               SwitchListTile(title: const Text('الاهتزاز عند العدّ'), value: s.b('vib', true), onChanged: (v) => s.set('vib', v)),
               ListTile(title: Text('حجم الخط: ${s.f('fs', 22).round()}')),
               Slider(min: 16, max: 36, divisions: 20, value: s.f('fs', 22), onChanged: (v) => s.set('fs', v)),
+              const ListTile(title: Text('طبعة / خط المصحف')),
+              Wrap(spacing: 8, children: [
+                for (final e in {'QuranFont4': 'مصحف المدينة (الرسم العثماني - حفص)', 'QuranFont': 'أميري قرآن', 'QuranFont5': 'المدينة بالتجويد الملوّن (تجريبي)', 'QuranFont2': 'أميري', 'QuranFont3': 'شهرزاد'}.entries)
+                  ChoiceChip(label: Text(e.value), selected: (s.p.getString('qfont') ?? 'QuranFont') == e.key, onSelected: (_) { s.p.setString('qfont', e.key); s.bump(); }),
+              ]),
               Text('بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ', style: TextStyle(fontSize: s.f('fs', 22), color: gold)),
             ])),
             const SizedBox(height: 12),

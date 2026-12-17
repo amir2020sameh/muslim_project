@@ -115,13 +115,77 @@ class TasmeePage extends StatefulWidget {
 class _TSP extends State<TasmeePage> {
   final sp = stt.SpeechToText();
   int sur = 1, from = 1, to = 7;
-  bool hide = false, lenient = true, active = false, ready = false, done = false;
+  bool hide = false, lenient = false, active = false, ready = false, done = false;
   List<TsTok> toks = [];
   List<int> sc = [];
   int pos = 0, baseIdx = 0;
   String transcript = '', msg = '';
   List<String> lastHeard = [];
   String? locale = 'ar_SA';
+  final rec = AudioRecorder();
+  bool recording = false, busy = false;
+
+  // فحص دقيق: تسجيل ثم إرسال لسيرفر نموذج قرآني، ومقارنة الكلمات والحركات
+  Future<void> preciseToggle() async {
+    if (busy) return;
+    if (!recording) {
+      if (!await rec.hasPermission()) {
+        setState(() => msg = 'اسمح بالميكروفون');
+        return;
+      }
+      final p = '${(await getTemporaryDirectory()).path}/tasmee.wav';
+      await rec.start(const RecordConfig(encoder: AudioEncoder.wav, sampleRate: 16000, numChannels: 1), path: p);
+      setState(() {
+        recording = true;
+        msg = '';
+      });
+      return;
+    }
+    final path = await rec.stop();
+    setState(() {
+      recording = false;
+      busy = true;
+      msg = 'جارٍ الفحص... (أول مرة ينزّل النموذج، مرة واحدة فقط)';
+    });
+    try {
+      // يعمل على الجهاز: أول مرة ينزّل النموذج (مرة واحدة) ثم يعمل بدون إنترنت
+      final w = Whisper(model: WhisperModel.base, downloadHost: 'https://github.com/$kRepo/releases/download/quran-model');
+      final r = await w.transcribe(transcribeRequest: TranscribeRequest(audio: path!, language: 'ar', isNoTimestamps: true));
+      final text = r.text;
+      final hw = text.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty).toList();
+      setState(() {
+        transcript = text;
+        final base = baseIdx;
+        pos = tsAlign(toks, sc, base, hw, true, false);
+        if (pos == base) msg = 'لم أتعرف على آيات من هذا المقطع';
+        else msg = '';
+        // مقارنة الحركات للكلمات المطابقة
+        final heardByTok = <int, String>{};
+        var k = 0;
+        for (final w in hw) {
+          if (base + k < pos && tsMatch(w, toks[sc[base + k]].t, false)) {
+            heardByTok[base + k] = w;
+          }
+          k++;
+        }
+        for (var i = base; i < pos; i++) {
+          final t = toks[sc[i]];
+          if (t.st != 1) continue;
+          for (final w in hw) {
+            if (tsMatch(w, t.t, false) && tsHarakatDiff(w, t.t)) {
+              t.st = 2;
+              t.heard = w;
+              break;
+            }
+          }
+        }
+        baseIdx = pos;
+      });
+    } catch (e) {
+      setState(() => msg = 'تعذّر الفحص: $e');
+    }
+    setState(() => busy = false);
+  }
 
   @override
   void initState() {
@@ -143,7 +207,7 @@ class _TSP extends State<TasmeePage> {
     toks = [];
     for (var v = from; v <= to; v++) {
       final plain = quran.getVerse(sur, v), full = quran.getVerse(sur, v, verseEndSymbol: true);
-      for (final w in plain.trim().split(RegExp(r'\s+'))) {
+      for (final w in tsNoBasmala(sur, v, plain.trim().split(RegExp(r'\s+')))) {
         if (w.isEmpty) continue;
         toks.add(TsTok(w, tsNorm(w).isNotEmpty));
       }
@@ -182,9 +246,10 @@ class _TSP extends State<TasmeePage> {
       await stop();
       return;
     }
-    if (done) {
+    if (done && pos >= sc.length) {
       setState(build_);
     }
+    done = false;
     if (!ready) {
       try {
         ready = await sp.initialize(onStatus: onStatus, onError: onError);
@@ -347,6 +412,7 @@ class _TSP extends State<TasmeePage> {
         s = TextStyle(backgroundColor: gold.withOpacity(.45));
       }
       spans.add(TextSpan(text: t.t, style: s));
+      if (t.st == 2) spans.add(TextSpan(text: ' ‹قلتَ: ${t.heard}› ', style: TextStyle(color: red, fontSize: S.i.f('fs', 22) - 8, fontFamily: 'Roboto')));
       spans.add(const TextSpan(text: ' '));
     }
     final ok = sc.where((i) => toks[i].st == 1).length, bad = sc.where((i) => toks[i].st == 2).length, skip = sc.where((i) => toks[i].st == 3).length;
@@ -373,13 +439,20 @@ class _TSP extends State<TasmeePage> {
                   })),
             ]),
             SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('إخفاء الآيات (تسميع من الحفظ)'), value: hide, onChanged: (v) => setState(() => hide = v)),
-            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('تساهل في مطابقة الكلمات'), subtitle: const Text('يقلل الأخطاء الكاذبة الناتجة عن اختلاف الإملاء'), value: lenient, onChanged: active ? null : (v) => setState(() => lenient = v)),
+            SwitchListTile(contentPadding: EdgeInsets.zero, title: const Text('تساهل في مطابقة الكلمات'), subtitle: const Text('مغلق = صارم: أي حرف مختلف يُعلَّم خطأ'), value: lenient, onChanged: active ? null : (v) => setState(() => lenient = v)),
           ])),
           const SizedBox(height: 12),
-          G(child: Text.rich(TextSpan(style: TextStyle(fontFamily: 'QuranFont', fontSize: S.i.f('fs', 22) + 4, height: 2.3), children: spans), textAlign: TextAlign.justify, textDirection: TextDirection.rtl)),
+          G(child: Text.rich(TextSpan(style: TextStyle(fontFamily: S.i.p.getString('qfont') ?? 'QuranFont', fontSize: S.i.f('fs', 22) + 4, height: 2.3), children: spans), textAlign: TextAlign.justify, textDirection: TextDirection.rtl)),
           if (transcript.isNotEmpty && active)
             Padding(padding: const EdgeInsets.only(top: 8), child: Text('سمعتُ: $transcript', textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: Colors.grey))),
           if (msg.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8), child: Text(msg, textAlign: TextAlign.center, style: const TextStyle(color: red))),
+          const SizedBox(height: 12),
+          G(
+              child: Column(children: [
+            const Text('فحص دقيق للتشكيل (داخل التطبيق)', style: TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            FilledButton.icon(onPressed: busy ? null : preciseToggle, icon: Icon(recording ? Icons.stop_rounded : Icons.fiber_manual_record), label: Text(recording ? 'إنهاء وفحص' : 'سجّل وافحص')),
+          ])),
           const SizedBox(height: 12),
           Row(children: [
             Expanded(

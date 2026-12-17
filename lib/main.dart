@@ -11,6 +11,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_compass/flutter_compass.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:audioplayers/audioplayers.dart';
+import 'package:record/record.dart';
+import 'package:whisper_flutter_new/whisper_flutter_new.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:quran/quran.dart' as quran;
 import 'package:speech_to_text/speech_to_text.dart' as stt;
