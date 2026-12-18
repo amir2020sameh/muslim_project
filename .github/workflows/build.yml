@@ -85,6 +85,8 @@ jobs:
             keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 36500 -dname "CN=Muslim,O=Muslim,C=EG"
             gh release create signing-key ~/.android/debug.keystore --draft --title signing-key --notes "Private signing key. Do NOT publish or delete."
           fi
+          echo "Signing key fingerprint (must be identical in every build):"
+          keytool -list -v -keystore ~/.android/debug.keystore -storepass android | grep -E "SHA256"
 
       - name: Create Android project around lib/main.dart
         run: |
